@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% block title %}{{ ('Placar · ' ~ placar.turma.nome) if placar else 'Turmas Visitantes' }} · Zoolink{% endblock %}
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-12 col-lg-10">
+        {% if placar %}
+        {% set turma = placar.turma %}
+        {% set ranking = placar.ranking %}
+        <!-- Barra de ações da turma selecionada -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <a href="{{ url_for('admin.turmas_lista') }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+                <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Fechar placar
+            </a>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ url_for('admin.turma_ver', turma_id=turma.id) }}" class="btn btn-outline-success btn-sm rounded-pill">
+                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Atualizar placar
+                </a>
+                <a href="{{ url_for('admin.turma_editar', turma_id=turma.id) }}" class="btn btn-outline-secondary btn-sm rounded-pill">
+                    <i class="bi bi-pencil me-1" aria-hidden="true"></i> Editar nome
+                </a>
+                <form method="post"
+                      action="{{ url_for('admin.turma_remover', turma_id=turma.id) }}"
+                      onsubmit="return confirm('Deseja remover esta turma e seu placar?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-3 fw-semibold">
+                        <i class="bi bi-trash me-1" aria-hidden="true"></i> Excluir
+                    </button>
+                </form>
+            </div>
+        </div>
+        <!-- Cabeçalho da turma + Código de 4 dígitos -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white mb-4">
+            <div class="card-body p-4 p-sm-5">
+                <div class="row align-items-center g-4">
+                    <div class="col-12 col-md-7">
+                        <div class="d-flex align-items-center mb-2">
+                            <div class="p-3 rounded-circle bg-success-subtle text-success me-3">
+                                <i class="bi bi-mortarboard fs-3" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill px-3 py-2">
+                                    Turma Selecionada
+                                </span>
+                                <h1 class="h3 fw-bold text-dark mb-0">{{ turma.nome }}</h1>
+                            </div>
+                        </div>
+                        <p class="text-secondary small mb-0 mt-2">
+                            Criada em <strong>{{ turma.criado_em | data_hora }}</strong> ·
+                            Compartilhe o código ao lado para que os alunos registrem suas pontuações após responderem os quizzes.
+                        </p>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <div class="p-4 rounded-4 bg-success text-white text-center shadow-sm">
+                            <span class="small text-uppercase fw-semibold opacity-75 d-block mb-1">
+                                Código de Acesso da Turma
+                            </span>
+                            <div class="display-4 fw-bold font-monospace mb-2" id="codigoTurmaTexto">{{ turma.codigo }}</div>
+                            <button type="button" id="btnCopiarCodigo" class="btn btn-light btn-sm fw-semibold">
+                                <i class="bi bi-clipboard me-1" aria-hidden="true"></i> Copiar código
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <!-- Resumo -->
+                <div class="row g-3 mt-3 pt-3 border-top">
+                    <div class="col-6 col-sm-4">
+                        <div class="p-3 rounded-4 bg-light border h-100">
+                            <span class="text-secondary small fw-semibold d-block mb-1">
+                                <i class="bi bi-people me-1 text-primary" aria-hidden="true"></i> Participantes
+                            </span>
+                            <span class="h3 fw-bold text-dark mb-0">{{ placar.total_participantes }}</span>
+                        </div>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <div class="p-3 rounded-4 bg-light border h-100">
+                            <span class="text-secondary small fw-semibold d-block mb-1">
+                                <i class="bi bi-patch-check me-1 text-success" aria-hidden="true"></i> Quizzes enviados
+                            </span>
+                            <span class="h3 fw-bold text-dark mb-0">{{ placar.total_quizzes_respondidos }}</span>
+                        </div>
+                    </div>
+                    <div class="col-12 col-sm-4">
+                        <div class="p-3 rounded-4 bg-light border h-100">
+                            <span class="text-secondary small fw-semibold d-block mb-1">
+                                <i class="bi bi-trophy me-1 text-warning" aria-hidden="true"></i> Líder atual
+                            </span>
+                            <span class="h5 fw-bold text-dark mb-0 d-block text-truncate">
+                                {{ ranking[0].nome if ranking else '—' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Placar Geral -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white mb-4">
+            <div class="card-body p-4 p-sm-5">
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+                    <div>
+                        <h2 class="h4 fw-bold text-dark mb-1">
+                            <i class="bi bi-trophy-fill text-warning me-2" aria-hidden="true"></i>Placar Geral
+                        </h2>
+                        <p class="text-secondary small mb-0">
+                            Soma de acertos em todas as espécies visitadas (menor tempo total desempata).
+                        </p>
+                    </div>
+                </div>
+                {% if not ranking %}
+                <div class="alert alert-light border rounded-4 text-center py-5 mb-0">
+                    <i class="bi bi-hourglass-split fs-2 text-secondary d-block mb-2" aria-hidden="true"></i>
+                    <p class="fw-semibold text-dark mb-1">Nenhum visitante registrado nesta turma ainda.</p>
+                    <p class="text-secondary small mb-0">
+                        Quando os visitantes responderem um quiz e inserirem o código <strong>{{ turma.codigo }}</strong>, eles aparecerão aqui.
+                    </p>
+                </div>
+                {% else %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col" class="text-center" style="width: 72px;">Pos.</th>
+                                <th scope="col">Participante</th>
+                                <th scope="col">Espécies respondidas</th>
+                                <th scope="col" class="text-center">Acertos</th>
+                                <th scope="col" class="text-end">Tempo total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in ranking %}
+                            <tr class="{{ 'table-warning bg-opacity-25' if item.posicao == 1 }}">
+                                <td class="text-center fw-bold">
+                                    {% if item.posicao == 1 %}
+                                        <span class="badge bg-warning text-dark rounded-pill px-3 py-2 fs-6">
+                                            <i class="bi bi-trophy-fill me-1" aria-hidden="true"></i>1º
+                                        </span>
+                                    {% elif item.posicao == 2 %}
+                                        <span class="badge bg-secondary rounded-pill px-3 py-2">2º</span>
+                                    {% elif item.posicao == 3 %}
+                                        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle rounded-pill px-3 py-2">
+                                    {% else %}
+                                        <span class="text-secondary">{{ item.posicao }}º</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="fw-bold text-dark d-block">{{ item.nome }}</span>
+                                    <span class="text-secondary small">
+                                        {{ item.quizzes_respondidos }} quiz{{ 'zes' if item.quizzes_respondidos != 1 else '' }}
+                                    </span>
+                                </td>
+                                <td>
+                                    {% if item.especies %}
+                                    <div class="d-flex flex-wrap gap-1">
+                                        {% for esp_nome in item.especies %}
+                                        <span class="badge bg-light text-dark border rounded-pill fw-normal">
+                                            {{ esp_nome }}
+                                        </span>
+                                        {% endfor %}
+                                    </div>
+                                    {% else %}
+                                    <span class="text-secondary small">—</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill px-2 py-1">
+                                        {{ item.total_acertos }}/{{ item.total_perguntas }}
+                                    </span>
+                                    <span class="text-secondary small d-block mt-1">{{ item.taxa_acerto }}%</span>
+                                </td>
+                                <td class="text-end fw-semibold text-dark text-nowrap">
+                                    <i class="bi bi-stopwatch text-secondary me-1" aria-hidden="true"></i>{{ item.tempo_formatado }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        <!-- Lista de todas as Turmas Visitantes -->
+        <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="card-body p-4 p-sm-5">
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+                    <div class="d-flex align-items-center">
+                        <div class="p-3 rounded-circle bg-success-subtle text-success me-3">
+                            <i class="bi bi-mortarboard fs-3" aria-hidden="true"></i>
+                        </div>
+                        <div>
+                            <{{ 'h2' if placar else 'h1' }} class="h3 fw-bold text-dark mb-1">
+                                Turmas Visitantes
+                            </{{ 'h2' if placar else 'h1' }}>
+                            <p class="text-secondary small mb-0">
+                                Gerencie turmas escolares e acompanhe o placar dos quizzes em tempo real.
+                            </p>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('admin.turma_nova') }}" class="btn btn-success fw-semibold px-4 rounded-3">
+                        <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Nova turma
+                    </a>
+                </div>
+                {% if not turmas %}
+                <div class="alert alert-light border rounded-4 text-center py-5 mb-0">
+                    <i class="bi bi-mortarboard fs-2 text-secondary d-block mb-2" aria-hidden="true"></i>
+                    <p class="fw-semibold text-dark mb-1">Nenhuma turma cadastrada ainda.</p>
+                    <p class="text-secondary small mb-3">
+                        Cadastre uma turma para gerar um código de 4 dígitos e montar um placar entre os visitantes.
+                    </p>
+                    <a href="{{ url_for('admin.turma_nova') }}" class="btn btn-success btn-sm fw-semibold px-3 rounded-3">
+                        Cadastrar primeira turma
+                    </a>
+                </div>
+                {% else %}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th scope="col">Turma / Escola</th>
+                                <th scope="col" class="text-center">Código</th>
+                                <th scope="col" class="text-center">Participantes</th>
+                                <th scope="col" class="text-center">Respostas</th>
+                                <th scope="col" class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for t in turmas %}
+                            {% set ativa = placar and placar.turma.id == t.id %}
+                            <tr class="{{ 'table-success bg-opacity-25' if ativa }}">
+                                <td>
+                                    <a href="{{ url_for('admin.turma_ver', turma_id=t.id) }}" class="fw-bold text-decoration-none">
+                                        {{ t.nome }}
+                                    </a>
+                                    {% if ativa %}
+                                    <span class="badge bg-success rounded-pill ms-1">Aberto</span>
+                                    {% endif %}
+                                    <span class="text-secondary small d-block">Criada em {{ t.criado_em | data_hora }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill px-2 py-1">
+                                        {{ t.codigo }}
+                                    </span>
+                                </td>
+                                <td class="text-center fw-semibold">{{ t.total_membros }}</td>
+                                <td class="text-center fw-semibold">{{ t.total_respostas }}</td>
+                                <td class="text-end text-nowrap">
+                                    <a href="{{ url_for('admin.turma_ver', turma_id=t.id) }}"
+                                       class="btn {{ 'btn-outline-success' if ativa else 'btn-success' }} btn-sm rounded-pill">
+                                        <i class="bi bi-trophy me-1" aria-hidden="true"></i> Ver placar
+                                    </a>
+                                    <a href="{{ url_for('admin.turma_editar', turma_id=t.id) }}" class="btn btn-outline-secondary btn-sm rounded-pill" title="Editar nome">
+                                        <i class="bi bi-pencil" aria-hidden="true"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% if placar %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const btnCopiar = document.getElementById("btnCopiarCodigo");
+    const codigoEl = document.getElementById("codigoTurmaTexto");
+    if (!btnCopiar || !codigoEl) return;
+    btnCopiar.addEventListener("click", async function () {
+        const codigo = codigoEl.textContent.trim();
+        try {
+            await navigator.clipboard.writeText(codigo);
+            btnCopiar.innerHTML = '<i class="bi bi-check-lg me-1" aria-hidden="true"></i> Copiado!';
+            setTimeout(function () {
+                btnCopiar.innerHTML = '<i class="bi bi-clipboard me-1" aria-hidden="true"></i> Copiar código';
+            }, 2000);
+        } catch (err) {
+            alert("Código da turma: " + codigo);
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

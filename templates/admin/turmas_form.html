@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nova Turma' if novo else ('Editar · ' ~ turma.nome) }} · Zoolink{% endblock %}
+{% block content %}
+<div class="row justify-content-center my-4">
+    <div class="col-12 col-md-9 col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="card-body p-4 p-sm-5">
+                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+                    <div class="d-flex align-items-center">
+                        <div class="p-3 rounded-circle bg-success-subtle text-success me-3">
+                            <i class="bi bi-mortarboard fs-3" aria-hidden="true"></i>
+                        </div>
+                        <div>
+                            <h1 class="h3 fw-bold text-dark mb-1">
+                                {{ 'Cadastrar Turma Visitante' if novo else 'Editar Turma Visitante' }}
+                            </h1>
+                            <p class="text-secondary small mb-0">
+                                {{ 'Gere um código de 4 dígitos para os alunos entrarem no placar dos quizzes.' if novo else 'Código da turma: ' ~ turma.codigo }}
+                            </p>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('admin.turmas_lista') }}" class="btn btn-outline-secondary btn-sm fw-semibold rounded-pill">
+                        <i class="bi bi-list-ul me-1" aria-hidden="true"></i> Ver turmas
+                    </a>
+                </div>
+                {% if not novo and turma.codigo %}
+                <div class="alert alert-success rounded-4 border-0 bg-success-subtle text-success-emphasis d-flex justify-content-between align-items-center gap-3 mb-4">
+                    <div>
+                        <span class="small fw-semibold d-block text-uppercase">Código da Turma</span>
+                        <span class="h2 fw-bold mb-0 font-monospace">{{ turma.codigo }}</span>
+                    </div>
+                    <a href="{{ url_for('admin.turma_ver', turma_id=turma.id) }}" class="btn btn-success btn-sm fw-semibold rounded-pill">
+                        <i class="bi bi-trophy me-1" aria-hidden="true"></i> Abrir placar
+                    </a>
+                </div>
+                {% endif %}
+                <form method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-4">
+                        <label for="turmaNome" class="form-label fw-semibold text-secondary">
+                            Nome para identificação da turma *
+                        </label>
+                        <input type="text"
+                               id="turmaNome"
+                               name="nome"
+                               class="form-control form-control-lg bg-light"
+                               placeholder="Ex: 7º Ano B - Escola Estadual Machado de Assis"
+                               value="{{ turma.nome or '' }}"
+                               maxlength="200"
+                               required
+                               autofocus>
+                        <div class="form-text mt-2">
+                            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                            {% if novo %}
+                            Após salvar, o sistema gerará automaticamente um <strong>código de 4 números</strong> único para esta turma.
+                            {% else %}
+                            O código de 4 dígitos da turma permanece o mesmo.
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a href="{{ url_for('admin.turmas_lista') if novo else url_for('admin.turma_ver', turma_id=turma.id) }}"
+                           class="btn btn-outline-secondary px-4 fw-semibold">
+                            Cancelar
+                        </a>
+                        <button type="submit" class="btn btn-success px-4 fw-semibold shadow-sm">
+                            <i class="bi bi-check-lg me-1" aria-hidden="true"></i>
+                            {{ 'Cadastrar e gerar código' if novo else 'Salvar alterações' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,17 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ especie.quiz.titulo or ('Quiz · ' ~ especie.nome) }} · Ninhos Digitais{% endblock %}
-
+{% block title %}{{ especie.quiz.titulo or ('Quiz · ' ~ especie.nome) }} · Zoolink{% endblock %}
 {% block content %}
 <div class="row justify-content-center my-4">
     <div class="col-12 col-md-10 col-lg-8">
-
         <div class="mb-3">
             <a href="{{ url_for('especies.pagina_publica', codigo=codigo) }}#especie-{{ especie.id }}"
                class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold">
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Voltar para {{ especie.nome }}
             </a>
         </div>
-
         <article class="card border-0 shadow rounded-4 overflow-hidden bg-white">
             <div class="bg-success text-white p-4 text-center">
                 <span class="badge bg-white text-success fw-semibold px-3 py-2 rounded-pill mb-2 shadow-sm">
@@ -24,18 +21,59 @@
                     {{ especie.nome }} <span class="fst-italic">({{ especie.nome_cientifico }})</span>
                 </p>
             </div>
-
             <div class="card-body p-4 p-sm-5"
                  id="quizPaginaBox"
                  data-quiz='{{ especie.quiz | tojson | forceescape }}'
                  data-endpoint="{{ url_for('especies.responder_quiz_publico', codigo=codigo, especie_id=especie.id) }}"
+                 data-turma-endpoint="{{ url_for('especies.vincular_quiz_turma', codigo=codigo, especie_id=especie.id) }}"
                  data-voltar-url="{{ url_for('especies.pagina_publica', codigo=codigo) }}#especie-{{ especie.id }}"
                  data-csrf="{{ csrf_token() }}">
-
                 <div id="quizPerguntasLista"></div>
-
                 <div id="quizFeedback" class="mt-3"></div>
-
+                <!-- Bloco exibido após responder o quiz para entrar no placar da turma -->
+                <div id="turmaRegistroBox" class="mt-4 p-4 rounded-4 bg-light border d-none">
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="p-2 rounded-circle bg-success-subtle text-success me-2">
+                            <i class="bi bi-mortarboard fs-5" aria-hidden="true"></i>
+                        </div>
+                        <div>
+                            <h2 class="h6 fw-bold text-dark mb-0">Participando com uma turma escolar?</h2>
+                            <p class="text-secondary small mb-0">
+                                Informe o código de 4 dígitos da turma e seu nome para somar seus pontos no placar geral.
+                            </p>
+                        </div>
+                    </div>
+                    <div id="turmaFormCampos" class="row g-2 mt-2">
+                        <div class="col-12 col-sm-4">
+                            <label for="inputCodigoTurma" class="form-label small fw-semibold text-secondary">
+                                Código da turma
+                            </label>
+                            <input type="text"
+                                   id="inputCodigoTurma"
+                                   class="form-control bg-white font-monospace text-center fw-bold"
+                                   placeholder="0000"
+                                   inputmode="numeric"
+                                   maxlength="4"
+                                   autocomplete="off">
+                        </div>
+                        <div class="col-12 col-sm-8">
+                            <label for="inputNomeParticipante" class="form-label small fw-semibold text-secondary">
+                                Seu nome
+                            </label>
+                            <input type="text"
+                                   id="inputNomeParticipante"
+                                   class="form-control bg-white"
+                                   placeholder="Digite seu nome completo"
+                                   maxlength="100">
+                        </div>
+                        <div class="col-12 mt-3 d-flex justify-content-end">
+                            <button type="button" id="btnSalvarTurma" class="btn btn-success fw-semibold px-4">
+                                <i class="bi bi-trophy me-1" aria-hidden="true"></i> Entrar no placar da turma
+                            </button>
+                        </div>
+                    </div>
+                    <div id="turmaFeedback" class="mt-2"></div>
+                </div>
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 mt-4 border-top">
                     <a href="{{ url_for('especies.pagina_publica', codigo=codigo) }}#especie-{{ especie.id }}"
                        class="btn btn-outline-secondary px-4 fw-semibold">
@@ -50,35 +88,36 @@
                         </button>
                     </div>
                 </div>
-
             </div>
         </article>
-
     </div>
 </div>
-
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     const MAX_PERGUNTAS_EXIBIDAS = 3;
+    const STORAGE_TURMA_KEY = "ninhos_turma_visitante";
     const box = document.getElementById("quizPaginaBox");
     if (!box) return;
-
     const quiz = JSON.parse(box.dataset.quiz || "{}");
     const perguntasBanco = Array.isArray(quiz.perguntas) ? quiz.perguntas : [];
     const listaEl = document.getElementById("quizPerguntasLista");
     const feedbackEl = document.getElementById("quizFeedback");
     const btnEnviar = document.getElementById("btnEnviarQuiz");
     const btnRefazer = document.getElementById("btnRefazerQuiz");
-
+    const turmaBox = document.getElementById("turmaRegistroBox");
+    const turmaFormCampos = document.getElementById("turmaFormCampos");
+    const inputCodigoTurma = document.getElementById("inputCodigoTurma");
+    const inputNomeParticipante = document.getElementById("inputNomeParticipante");
+    const btnSalvarTurma = document.getElementById("btnSalvarTurma");
+    const turmaFeedback = document.getElementById("turmaFeedback");
     if (!perguntasBanco.length) return;
-
     let inicioQuiz = performance.now();
     let inicioPergunta = inicioQuiz;
     let perguntasAtuais = [];
     let escolhidas = [];
     let temposPergunta = [];
     let labelsPerguntas = [];
-
+    let respostaTokenAtual = null;
     function embaralhar(lista) {
         const copia = lista.slice();
         for (let i = copia.length - 1; i > 0; i--) {
@@ -89,7 +128,17 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         return copia;
     }
-
+    function carregarDadosSalvosTurma() {
+        try {
+            const salvo = JSON.parse(localStorage.getItem(STORAGE_TURMA_KEY) || "null");
+            if (salvo && typeof salvo === "object") {
+                if (salvo.codigo) inputCodigoTurma.value = salvo.codigo;
+                if (salvo.nome) inputNomeParticipante.value = salvo.nome;
+            }
+        } catch (err) {
+            // Ignora erro de armazenamento local
+        }
+    }
     function montarQuiz() {
         const perguntasMapeadas = perguntasBanco.map(function (p, pIdx) {
             const altsMapeadas = (Array.isArray(p.alternativas) ? p.alternativas : []).map(function (alt, aIdx) {
@@ -105,38 +154,36 @@ document.addEventListener("DOMContentLoaded", function () {
                 alternativas: embaralhar(altsMapeadas)
             };
         });
-
         perguntasAtuais = embaralhar(perguntasMapeadas).slice(0, MAX_PERGUNTAS_EXIBIDAS);
-
         const agora = performance.now();
         inicioQuiz = agora;
         inicioPergunta = agora;
         escolhidas = new Array(perguntasAtuais.length).fill(null);
         temposPergunta = new Array(perguntasAtuais.length).fill(0);
         labelsPerguntas = [];
+        respostaTokenAtual = null;
         listaEl.innerHTML = "";
         feedbackEl.innerHTML = "";
         btnEnviar.disabled = false;
         btnEnviar.classList.remove("d-none");
         btnRefazer.classList.add("d-none");
-
+        turmaBox.classList.add("d-none");
+        turmaFormCampos.classList.remove("d-none");
+        turmaFeedback.innerHTML = "";
+        btnSalvarTurma.disabled = false;
         perguntasAtuais.forEach(function (p, pIdx) {
             const bloco = document.createElement("div");
             bloco.className = pIdx < perguntasAtuais.length - 1 ? "mb-4 pb-3 border-bottom" : "mb-2";
-
             const titulo = document.createElement("p");
             titulo.className = "fw-bold text-dark mb-3";
             titulo.textContent = (pIdx + 1) + ". " + p.enunciado;
             bloco.appendChild(titulo);
-
             const grupoAlts = document.createElement("div");
             grupoAlts.className = "d-flex flex-column gap-2";
             const labelsAlt = [];
-
             p.alternativas.forEach(function (alt, aIdx) {
                 const label = document.createElement("label");
                 label.className = "btn btn-outline-secondary text-start bg-white d-flex align-items-center gap-2 p-3 rounded-3";
-
                 const radio = document.createElement("input");
                 radio.type = "radio";
                 radio.name = "quiz_p_" + pIdx;
@@ -147,28 +194,26 @@ document.addEventListener("DOMContentLoaded", function () {
                     inicioPergunta = agora;
                     escolhidas[pIdx] = aIdx;
                 });
-
                 const span = document.createElement("span");
                 span.textContent = alt.texto;
-
                 label.appendChild(radio);
                 label.appendChild(span);
                 grupoAlts.appendChild(label);
                 labelsAlt.push({ label: label, radio: radio, correta: alt.correta });
             });
-
             labelsPerguntas.push(labelsAlt);
             bloco.appendChild(grupoAlts);
             listaEl.appendChild(bloco);
         });
     }
-
+    inputCodigoTurma.addEventListener("input", function () {
+        this.value = this.value.replace(/\D/g, "").slice(0, 4);
+    });
     btnEnviar.addEventListener("click", async function () {
         if (escolhidas.some(function (v) { return v === null; })) {
             feedbackEl.innerHTML = '<div class="alert alert-warning py-2 mb-0">Responda todas as perguntas antes de enviar.</div>';
             return;
         }
-
         btnEnviar.disabled = true;
         const tempoTotalMs = Math.round(performance.now() - inicioQuiz);
         const respostasPayload = escolhidas.map(function (altIdxVisual, idxVisual) {
@@ -180,12 +225,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 tempo_ms: temposPergunta[idxVisual]
             };
         });
-
         const formBody = new URLSearchParams();
         formBody.append("csrf_token", box.dataset.csrf);
         formBody.append("respostas", JSON.stringify(respostasPayload));
         formBody.append("tempo_total_ms", String(tempoTotalMs));
-
         try {
             const resp = await fetch(box.dataset.endpoint, {
                 method: "POST",
@@ -194,7 +237,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 },
                 body: formBody
             });
-
             const textoBruto = await resp.text();
             let dados = null;
             try {
@@ -202,11 +244,9 @@ document.addEventListener("DOMContentLoaded", function () {
             } catch (parseErr) {
                 throw new Error("O servidor retornou uma resposta inválida (HTTP " + resp.status + "). Recarregue a página e tente novamente.");
             }
-
             if (!resp.ok || !dados.ok) {
                 throw new Error(dados.erro || "Erro ao registrar suas respostas.");
             }
-
             labelsPerguntas.forEach(function (alts, pIdx) {
                 alts.forEach(function (item, aIdx) {
                     item.radio.disabled = true;
@@ -220,34 +260,104 @@ document.addEventListener("DOMContentLoaded", function () {
                     }
                 });
             });
-
             const acertos = typeof dados.acertos === "number"
                 ? dados.acertos
                 : perguntasAtuais.filter(function (p, i) {
                     return p.alternativas[escolhidas[i]] && p.alternativas[escolhidas[i]].correta;
                 }).length;
-
             const notaAdmin = dados.ignorado_admin
                 ? " (modo administrador — resposta não contabilizada nas estatísticas)"
                 : "";
-
             feedbackEl.innerHTML =
                 '<div class="alert alert-success py-3 mb-0 fw-semibold">' +
                 '<i class="bi bi-trophy-fill me-2" aria-hidden="true"></i>' +
                 'Você acertou ' + acertos + ' de ' + perguntasAtuais.length + ' pergunta(s) em ' + (tempoTotalMs / 1000).toFixed(1) + 's!' +
                 notaAdmin +
                 '</div>';
-
             btnEnviar.classList.add("d-none");
             btnRefazer.classList.remove("d-none");
+            if (dados.resposta_token) {
+                respostaTokenAtual = dados.resposta_token;
+                carregarDadosSalvosTurma();
+                turmaBox.classList.remove("d-none");
+            }
         } catch (err) {
             btnEnviar.disabled = false;
             feedbackEl.innerHTML = '<div class="alert alert-danger py-2 mb-0">' + err.message + '</div>';
         }
     });
-
+    function mostrarTurmaFeedback(tipo, texto, nomeDestaque) {
+        const aviso = document.createElement("div");
+        aviso.className = "alert alert-" + tipo + " py-2 mb-0" + (tipo === "success" ? " fw-semibold" : "");
+        if (tipo === "success") {
+            const icone = document.createElement("i");
+            icone.className = "bi bi-check-circle-fill me-1";
+            icone.setAttribute("aria-hidden", "true");
+            aviso.appendChild(icone);
+        }
+        aviso.appendChild(document.createTextNode(texto));
+        if (nomeDestaque) {
+            const forte = document.createElement("strong");
+            forte.textContent = nomeDestaque;
+            aviso.appendChild(forte);
+        }
+        turmaFeedback.replaceChildren(aviso);
+    }
+    btnSalvarTurma.addEventListener("click", async function () {
+        if (!respostaTokenAtual) return;
+        const codigoTurma = inputCodigoTurma.value.trim();
+        const nomeParticipante = inputNomeParticipante.value.trim();
+        if (!/^\d{4}$/.test(codigoTurma)) {
+            mostrarTurmaFeedback("warning", "Digite o código numérico de 4 dígitos.");
+            inputCodigoTurma.focus();
+            return;
+        }
+        if (!nomeParticipante) {
+            mostrarTurmaFeedback("warning", "Digite o seu nome para entrar no placar.");
+            inputNomeParticipante.focus();
+            return;
+        }
+        btnSalvarTurma.disabled = true;
+        turmaFeedback.innerHTML = "";
+        const formBody = new URLSearchParams();
+        formBody.append("csrf_token", box.dataset.csrf);
+        formBody.append("resposta_token", respostaTokenAtual);
+        formBody.append("codigo_turma", codigoTurma);
+        formBody.append("nome_participante", nomeParticipante);
+        try {
+            const resp = await fetch(box.dataset.turmaEndpoint, {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": box.dataset.csrf
+                },
+                body: formBody
+            });
+            const textoBruto = await resp.text();
+            let dados = null;
+            try {
+                dados = JSON.parse(textoBruto);
+            } catch (parseErr) {
+                throw new Error("Resposta inválida do servidor (HTTP " + resp.status + ").");
+            }
+            if (!resp.ok || !dados.ok) {
+                throw new Error(dados.erro || "Não foi possível vincular sua pontuação à turma.");
+            }
+            try {
+                localStorage.setItem(STORAGE_TURMA_KEY, JSON.stringify({
+                    codigo: codigoTurma,
+                    nome: dados.membro_nome || nomeParticipante
+                }));
+            } catch (err) {
+                // Ignora erro de armazenamento local
+            }
+            turmaFormCampos.classList.add("d-none");
+            mostrarTurmaFeedback("success", "Pontuação registrada para ", dados.membro_nome || nomeParticipante);
+        } catch (err) {
+            btnSalvarTurma.disabled = false;
+            mostrarTurmaFeedback("danger", err.message);
+        }
+    });
     btnRefazer.addEventListener("click", montarQuiz);
-
     montarQuiz();
 });
 </script>

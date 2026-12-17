@@ -12,7 +12,6 @@
   ("bi-hourglass-split", "Longevidade", especie.longevidade),
 ] | selectattr(2) | list) %}
 {% set tag_codigo = codigo if (codigo is defined and codigo) else request.view_args.get('codigo', '') %}
-
 {% macro linha(icone, rotulo, valor, grande=False) %}
 <div class="d-flex align-items-start">
     <div class="p-3 rounded-circle bg-light text-success me-3">
@@ -24,9 +23,7 @@
     </div>
 </div>
 {% endmacro %}
-
 <article id="especie-{{ especie.id }}" class="card border-0 shadow rounded-4 overflow-hidden bg-white mb-4" style="scroll-margin-top: 1rem;">
-
     <!-- Cabeçalho com cor destacada -->
     <div class="bg-success text-white p-4 text-center">
         {% if unica %}
@@ -36,7 +33,6 @@
         {% endif %}
         <{{ 'h1' if unica else 'h2' }} class="{{ 'display-5' if unica else 'display-6' }} fw-bold mb-1">{{ especie.nome }}</{{ 'h1' if unica else 'h2' }}>
         <p class="fs-5 fst-italic opacity-75 mb-0">{{ especie.nome_cientifico }}</p>
-
         {% if especie.nome_ingles or especie.nome_espanhol %}
         <p class="small mt-3 mb-0">
             {% if especie.nome_ingles %}
@@ -49,8 +45,6 @@
         </p>
         {% endif %}
     </div>
-
-
     {% if especie.imagens %}
     <!-- Galeria de fotos -->
     {% set gid = "galeria-%d" % especie.id %}
@@ -73,7 +67,6 @@
                 </div>
                 {% endfor %}
             </div>
-
             {% if total > 1 %}
             <button class="carousel-control-prev" type="button" data-bs-target="#{{ gid }}" data-bs-slide="prev">
                 <span class="carousel-control-prev-icon" aria-hidden="true"></span>
@@ -85,7 +78,6 @@
             </button>
             {% endif %}
         </div>
-
         {% if total > 1 %}
         <!-- Miniaturas -->
         <div class="d-flex gap-2 overflow-auto p-2 border-top border-secondary">
@@ -102,9 +94,7 @@
         {% endif %}
     </section>
     {% endif %}
-
     <div class="card-body p-4 p-sm-5">
-
         <!-- Status de Conservação -->
         <div class="mb-4 text-center">
             {% if especie.ameacada %}
@@ -123,7 +113,6 @@
                     <span class="fw-bold">Não consta como ameaçada</span>
                 </div>
             {% endif %}
-
             <p class="text-secondary small mb-0">
                 Lista Vermelha da IUCN:
                 <span class="badge bg-{{ cor }}-subtle text-{{ cor }}-emphasis border border-{{ cor }}-subtle rounded-pill px-2">
@@ -131,14 +120,11 @@
                 </span>
             </p>
         </div>
-
         <hr class="my-4 text-muted opacity-25">
-
         <!-- Informações Detalhadas -->
         <div class="mb-3">
             {{ linha("bi-geo-alt-fill", "Distribuição Geográfica", especie.distribuicao_geografica, grande=True) }}
         </div>
-
         {% if detalhes %}
         <div class="row g-3 mt-1">
             {% for icone, rotulo, valor in detalhes %}
@@ -148,8 +134,7 @@
             {% endfor %}
         </div>
         {% endif %}
-
-{% if especie.quiz and especie.quiz.perguntas and tag_codigo %}
+        {% if especie.quiz and especie.quiz.visivel and especie.quiz.perguntas and tag_codigo %}
         {% set qtd_exibida = [especie.quiz.perguntas | length, 3] | min %}
         <hr class="my-4 text-muted opacity-25">
         <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 p-3 p-sm-4 rounded-4 bg-light border">

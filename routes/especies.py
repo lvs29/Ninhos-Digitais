@@ -1,16 +1,12 @@
 # routes/especies.py
 import json
-
 from flask import Blueprint, abort, current_app, g, jsonify, render_template, request
-
 import db
-
 especies_bp = Blueprint("especies", __name__)
 
 
 def _registrar_acesso(tag_id: int) -> None:
-    """Conta o acesso. Visitas de administradores logados (pré-visualização) não contam,
-    e uma falha ao gravar a contagem nunca deve derrubar a página pública."""
+    """Conta o acesso. Visitas de administradores logados (pré-visualização) não contam."""
     if g.get("usuario"):
         return
     try:
@@ -26,30 +22,24 @@ def _obter_especie_publica(codigo: str, especie_id: int) -> tuple[dict, dict]:
     tag = db.obter_tag_por_codigo(codigo)
     if not tag:
         abort(404)
-
     especies = db.listar_especies_por_codigo(codigo, apenas_visiveis=True)
     especie = next((e for e in especies if e["id"] == especie_id), None)
     if especie is None:
         abort(404)
-
     return tag, especie
 
 
 @especies_bp.route("/e/<codigo>")
 def pagina_publica(codigo):
-    if len(codigo) > 64:  # nenhum código válido é maior que isso
+    if len(codigo) > 64:
         abort(404)
     tag = db.obter_tag_por_codigo(codigo)
     if not tag:
         abort(404)
-
     _registrar_acesso(tag["id"])
-
-    # Só as espécies marcadas como visíveis aparecem para o público
     especies = db.listar_especies_por_codigo(codigo, apenas_visiveis=True)
     if not especies:
         return render_template("tag_sem_especie.html")
-
     return render_template("viveiro.html", especies=especies)
 
 
@@ -57,16 +47,17 @@ def pagina_publica(codigo):
 def pagina_quiz(codigo, especie_id):
     tag, especie = _obter_especie_publica(codigo, especie_id)
     quiz = especie.get("quiz")
-    if not quiz or not quiz.get("perguntas"):
+    if not quiz or not quiz.get("visivel", True) or not quiz.get("perguntas"):
         abort(404)
-
     return render_template("quiz.html", especie=especie, codigo=codigo, tag=tag)
 
 
 @especies_bp.route("/e/<codigo>/quiz/<int(max=2147483647):especie_id>", methods=["POST"])
 def responder_quiz_publico(codigo, especie_id):
-    _obter_especie_publica(codigo, especie_id)
-
+    _, especie = _obter_especie_publica(codigo, especie_id)
+    quiz_especie = especie.get("quiz")
+    if not quiz_especie or not quiz_especie.get("visivel", True):
+        return jsonify({"ok": False, "erro": "Este quiz está oculto no momento."}), 404
     if request.is_json:
         payload = request.get_json(silent=True) or {}
         respostas = payload.get("respostas")
@@ -80,7 +71,6 @@ def responder_quiz_publico(codigo, especie_id):
             tempo_total_ms = int(request.form.get("tempo_total_ms") or 0)
         except ValueError:
             tempo_total_ms = 0
-
     # Admin logado testando a página não infla as métricas públicas
     if g.get("usuario"):
         quiz = db.obter_quiz_especie(especie_id)
@@ -108,7 +98,6 @@ def responder_quiz_publico(codigo, especie_id):
             "acertos": acertos,
             "total_perguntas": qtd_esperada,
         })
-
     try:
         resultado = db.registrar_resposta_quiz(especie_id, respostas, tempo_total_ms)
     except ValueError as e:
@@ -116,5 +105,30 @@ def responder_quiz_publico(codigo, especie_id):
     except Exception:
         current_app.logger.exception("Falha ao salvar resposta do quiz da espécie %s", especie_id)
         return jsonify({"ok": False, "erro": "Erro interno ao registrar resposta."}), 500
-
     return jsonify({"ok": True, **resultado})
+
+
+@especies_bp.route("/e/<codigo>/quiz/<int(max=2147483647):especie_id>/turma", methods=["POST"])
+def vincular_quiz_turma(codigo, especie_id):
+    _obter_especie_publica(codigo, especie_id)
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        resposta_token = payload.get("resposta_token", "")
+        codigo_turma = payload.get("codigo_turma", "")
+        nome_participante = payload.get("nome_participante", "")
+    else:
+        resposta_token = request.form.get("resposta_token", "")
+        codigo_turma = request.form.get("codigo_turma", "")
+        nome_participante = request.form.get("nome_participante", "")
+    try:
+        vinculo = db.vincular_resposta_turma(
+            resposta_token=resposta_token,
+            codigo_turma=codigo_turma,
+            nome_participante=nome_participante,
+        )
+    except ValueError as e:
+        return jsonify({"ok": False, "erro": str(e)}), 400
+    except Exception:
+        current_app.logger.exception("Falha ao vincular resposta do quiz à turma")
+        return jsonify({"ok": False, "erro": "Erro interno ao registrar na turma."}), 500
+    return jsonify({"ok": True, **vinculo})

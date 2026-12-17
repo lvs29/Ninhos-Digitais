@@ -1,16 +1,14 @@
 {% extends "base.html" %}
 {% set q_data = quiz or {} %}
 {% set titulo_quiz = q_data.titulo if q_data.titulo is defined else "" %}
+{% set quiz_visivel = q_data.visivel if q_data.visivel is defined else True %}
 {% set perguntas_iniciais = q_data.perguntas if q_data.perguntas is defined and q_data.perguntas else [] %}
-{% block title %}Quiz · {{ especie.nome }} · Ninhos Digitais{% endblock %}
-
+{% block title %}Quiz · {{ especie.nome }} · Zoolink{% endblock %}
 {% block content %}
 <div class="row justify-content-center my-4">
     <div class="col-12 col-lg-9">
-
         <div class="card border-0 shadow-sm rounded-4 bg-white">
             <div class="card-body p-4 p-sm-5">
-
                 <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4 pb-3 border-bottom">
                     <div class="d-flex align-items-center">
                         <div class="p-3 rounded-circle bg-success-subtle text-success me-3">
@@ -24,20 +22,17 @@
                             </p>
                         </div>
                     </div>
-
                     <button type="button" id="btnAddPergunta" class="btn btn-outline-success fw-semibold rounded-3">
                         <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Adicionar pergunta
                     </button>
                 </div>
-
                 <form method="post"
                       id="quizForm"
                       data-perguntas-iniciais='{{ perguntas_iniciais | tojson | forceescape }}'
                       novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="quiz_json" id="quizJsonInput">
-
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label for="quizTitulo" class="form-label fw-semibold text-secondary">Título do quiz</label>
                         <input type="text"
                                id="quizTitulo"
@@ -45,9 +40,24 @@
                                placeholder="Ex: Desafio sobre {{ especie.nome }}"
                                value="{{ titulo_quiz }}">
                     </div>
-
+                    <div class="mb-4 p-3 rounded-4 bg-light border d-flex align-items-center justify-content-between gap-3">
+                        <div>
+                            <label class="form-check-label fw-semibold text-dark d-block" for="quizVisivel">
+                                Visível ao público
+                            </label>
+                            <span class="text-secondary small">
+                                Quando desmarcado, o quiz fica oculto na página pública da espécie sem apagar as perguntas nem as estatísticas já registradas.
+                            </span>
+                        </div>
+                        <div class="form-check form-switch fs-4 mb-0">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   role="switch"
+                                   id="quizVisivel"
+                                   {{ 'checked' if quiz_visivel }}>
+                        </div>
+                    </div>
                     <div id="perguntasContainer" class="d-flex flex-column gap-4 mb-4"></div>
-
                     <div id="semPerguntasAviso" class="alert alert-light border rounded-4 text-center py-4 mb-4 d-none">
                         <i class="bi bi-question-circle fs-3 text-secondary d-block mb-2" aria-hidden="true"></i>
                         <p class="text-secondary mb-2">Nenhuma pergunta adicionada ainda.</p>
@@ -55,7 +65,6 @@
                             <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Criar primeira pergunta
                         </button>
                     </div>
-
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                         <a href="{{ url_for('admin.especies_lista') }}" class="btn btn-outline-secondary px-4 fw-semibold">
                             Voltar
@@ -65,14 +74,11 @@
                         </button>
                     </div>
                 </form>
-
             </div>
         </div>
-
         {% if stats is defined and stats %}
         <div class="card border-0 shadow-sm rounded-4 bg-white mt-4">
             <div class="card-body p-4 p-sm-5">
-
                 <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4 pb-3 border-bottom">
                     <div class="d-flex align-items-center">
                         <div class="p-3 rounded-circle bg-primary-subtle text-primary me-3">
@@ -85,7 +91,6 @@
                             </p>
                         </div>
                     </div>
-
                     {% if stats.total_respostas > 0 %}
                     <form method="post"
                           action="{{ url_for('admin.especie_quiz_limpar_stats', especie_id=especie.id) }}"
@@ -97,14 +102,12 @@
                     </form>
                     {% endif %}
                 </div>
-
                 {% if stats.total_respostas == 0 %}
                 <div class="alert alert-light border rounded-4 text-center py-4 mb-0">
                     <i class="bi bi-inbox fs-3 text-secondary d-block mb-2" aria-hidden="true"></i>
                     <p class="text-secondary mb-0">Nenhuma resposta registrada para este quiz ainda.</p>
                 </div>
                 {% else %}
-
                 <!-- Resumo Geral -->
                 <div class="row g-3 mb-4">
                     <div class="col-12 col-sm-4">
@@ -115,7 +118,6 @@
                             <span class="h3 fw-bold text-dark mb-0">{{ stats.total_respostas }}</span>
                         </div>
                     </div>
-
                     <div class="col-12 col-sm-4">
                         <div class="p-3 rounded-4 bg-light border h-100">
                             <span class="text-secondary small fw-semibold d-block mb-1">
@@ -127,7 +129,6 @@
                             </span>
                         </div>
                     </div>
-
                     <div class="col-12 col-sm-4">
                         <div class="p-3 rounded-4 bg-light border h-100">
                             <span class="text-secondary small fw-semibold d-block mb-1">
@@ -140,7 +141,6 @@
                         </div>
                     </div>
                 </div>
-
                 <!-- Detalhamento por Pergunta -->
                 <div class="d-flex flex-column gap-3">
                     {% for p in stats.perguntas %}
@@ -160,7 +160,6 @@
                                 {% endif %}
                             </div>
                         </div>
-
                         <div class="d-flex flex-column gap-2">
                             {% for alt in p.alternativas %}
                             {% set cor_barra = 'bg-success' if alt.correta else ('bg-primary' if alt.mais_marcada else 'bg-secondary') %}
@@ -195,15 +194,12 @@
                     </div>
                     {% endfor %}
                 </div>
-
                 {% endif %}
             </div>
         </div>
         {% endif %}
-
     </div>
 </div>
-
 <script>
 document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".progress-bar[data-width]").forEach(function (barra) {
@@ -214,8 +210,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const semPerguntasAviso = document.getElementById("semPerguntasAviso");
     const quizJsonInput = document.getElementById("quizJsonInput");
     const quizTituloInput = document.getElementById("quizTitulo");
+    const quizVisivelInput = document.getElementById("quizVisivel");
     const quizForm = document.getElementById("quizForm");
-
     let dadosIniciais = [];
     try {
         const rawData = quizForm.getAttribute("data-perguntas-iniciais") || "[]";
@@ -223,14 +219,12 @@ document.addEventListener("DOMContentLoaded", function () {
     } catch (err) {
         dadosIniciais = [];
     }
-
     function criarAlternativaPadrao(correta, texto) {
         return {
             texto: texto || "",
             correta: Boolean(correta)
         };
     }
-
     function criarPerguntaPadrao() {
         return {
             enunciado: "",
@@ -240,7 +234,6 @@ document.addEventListener("DOMContentLoaded", function () {
             ]
         };
     }
-
     let perguntas = Array.isArray(dadosIniciais) && dadosIniciais.length > 0
         ? dadosIniciais.map(function (p) {
             const altsRaw = Array.isArray(p.alternativas) ? p.alternativas.slice(0, MAX_ALTERNATIVAS) : [];
@@ -260,7 +253,6 @@ document.addEventListener("DOMContentLoaded", function () {
             };
         })
         : [criarPerguntaPadrao()];
-
     function atualizarEstadoVazio() {
         if (perguntas.length === 0) {
             perguntasContainer.classList.add("d-none");
@@ -270,22 +262,17 @@ document.addEventListener("DOMContentLoaded", function () {
             semPerguntasAviso.classList.add("d-none");
         }
     }
-
     function renderizar() {
         atualizarEstadoVazio();
         perguntasContainer.innerHTML = "";
-
         perguntas.forEach(function (pergunta, pIdx) {
             const card = document.createElement("div");
             card.className = "card border rounded-4 bg-light p-3 p-sm-4";
-
             const header = document.createElement("div");
             header.className = "d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom";
-
             const tituloPergunta = document.createElement("span");
             tituloPergunta.className = "fw-bold text-dark";
             tituloPergunta.innerHTML = '<i class="bi bi-list-ol me-1 text-success" aria-hidden="true"></i> Pergunta ' + (pIdx + 1);
-
             const btnRemoverPergunta = document.createElement("button");
             btnRemoverPergunta.type = "button";
             btnRemoverPergunta.className = "btn btn-outline-danger btn-sm rounded-3";
@@ -294,18 +281,14 @@ document.addEventListener("DOMContentLoaded", function () {
                 perguntas.splice(pIdx, 1);
                 renderizar();
             });
-
             header.appendChild(tituloPergunta);
             header.appendChild(btnRemoverPergunta);
             card.appendChild(header);
-
             const divEnunciado = document.createElement("div");
             divEnunciado.className = "mb-3";
-
             const labelEnunciado = document.createElement("label");
             labelEnunciado.className = "form-label fw-semibold text-secondary small";
             labelEnunciado.textContent = "Enunciado da pergunta";
-
             const inputEnunciado = document.createElement("input");
             inputEnunciado.type = "text";
             inputEnunciado.className = "form-control bg-white";
@@ -315,11 +298,9 @@ document.addEventListener("DOMContentLoaded", function () {
             inputEnunciado.addEventListener("input", function (e) {
                 perguntas[pIdx].enunciado = e.target.value;
             });
-
             divEnunciado.appendChild(labelEnunciado);
             divEnunciado.appendChild(inputEnunciado);
             card.appendChild(divEnunciado);
-
             const labelAlts = document.createElement("div");
             labelAlts.className = "d-flex justify-content-between align-items-center mb-2";
             labelAlts.innerHTML =
@@ -327,17 +308,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 'Alternativas (' + pergunta.alternativas.length + '/' + MAX_ALTERNATIVAS + ') · Marque a correta' +
                 '</span>';
             card.appendChild(labelAlts);
-
             const altsLista = document.createElement("div");
             altsLista.className = "d-flex flex-column gap-2 mb-3";
-
             pergunta.alternativas.forEach(function (alt, aIdx) {
                 const row = document.createElement("div");
                 row.className = "input-group";
-
                 const radioWrapper = document.createElement("div");
                 radioWrapper.className = "input-group-text bg-white";
-
                 const radio = document.createElement("input");
                 radio.type = "radio";
                 radio.name = "correta_pergunta_" + pIdx;
@@ -350,9 +327,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         item.correta = idx === aIdx;
                     });
                 });
-
                 radioWrapper.appendChild(radio);
-
                 const inputAlt = document.createElement("input");
                 inputAlt.type = "text";
                 inputAlt.className = "form-control bg-white";
@@ -362,10 +337,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 inputAlt.addEventListener("input", function (e) {
                     perguntas[pIdx].alternativas[aIdx].texto = e.target.value;
                 });
-
                 row.appendChild(radioWrapper);
                 row.appendChild(inputAlt);
-
                 if (pergunta.alternativas.length > 2) {
                     const btnRemoverAlt = document.createElement("button");
                     btnRemoverAlt.type = "button";
@@ -383,12 +356,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     });
                     row.appendChild(btnRemoverAlt);
                 }
-
                 altsLista.appendChild(row);
             });
-
             card.appendChild(altsLista);
-
             if (pergunta.alternativas.length < MAX_ALTERNATIVAS) {
                 const btnAddAlt = document.createElement("button");
                 btnAddAlt.type = "button";
@@ -402,28 +372,23 @@ document.addEventListener("DOMContentLoaded", function () {
                 });
                 card.appendChild(btnAddAlt);
             }
-
             perguntasContainer.appendChild(card);
         });
     }
-
     document.getElementById("btnAddPergunta").addEventListener("click", function () {
         perguntas.push(criarPerguntaPadrao());
         renderizar();
     });
-
     document.getElementById("btnAddPerguntaVazio").addEventListener("click", function () {
         perguntas.push(criarPerguntaPadrao());
         renderizar();
     });
-
     quizForm.addEventListener("submit", function (event) {
         if (perguntas.length === 0) {
             event.preventDefault();
             alert("Adicione pelo menos uma pergunta antes de salvar o quiz.");
             return;
         }
-
         for (let i = 0; i < perguntas.length; i++) {
             const p = perguntas[i];
             if (!p.enunciado.trim()) {
@@ -450,13 +415,12 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }
         }
-
         quizJsonInput.value = JSON.stringify({
             titulo: quizTituloInput.value.trim(),
+            visivel: quizVisivelInput ? quizVisivelInput.checked : true,
             perguntas: perguntas
         });
     });
-
     renderizar();
 });
 </script>
