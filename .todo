@@ -5,9 +5,8 @@
 [X] Contagem de acessos
 [X] Importar/exportar configuração de tags
 [X] Interface
-
 [X] Campo de imagem para as especies
-[ ] Gerar qrcore/folha de impressão
+[X] Gerar qrcore/folha de impressão
 [ ] Backups do banco (automaticos)
 [ ] Sistema do quiz
 [ ] Log de auditoria
